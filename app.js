@@ -25,7 +25,7 @@
   const STORAGE_DATA_KEY = 'mis_codigos_ob_data_v1';
   const STORAGE_JSON_BACKUP_KEY = 'mis_codigos_ob_json_backup';
   const STORAGE_PREFS_KEY = 'mis_codigos_ob_prefs_v1';
-  const FALLBACK_VERSION = '1.3.0';
+  const FALLBACK_VERSION = '1.4.0';
 
   const PALETTE_THEME_COLOR = {
     verde: '#059669',
@@ -594,7 +594,9 @@
 
   function exportCodesTitlesToExcel(scope) {
     if (scope === 'TODAS') {
-      const summaryRows = [['Categoría', '#', 'Título']];
+      const summaryRows = [];
+      const summaryRowStyles = [];
+      const summaryMerges = [];
       const categorySheets = [];
       let totalTitles = 0;
 
@@ -602,10 +604,24 @@
         const items = getSortedSectionCodes(sec);
         if (items.length === 0) return;
 
+        if (summaryRows.length > 0) {
+          summaryRows.push([]);
+          summaryRowStyles.push(0);
+        }
+
+        const bannerRowNum = summaryRows.length + 1;
+        summaryRows.push([`${sec} (${items.length})`, '']);
+        summaryRowStyles.push(2);
+        summaryMerges.push(`A${bannerRowNum}:B${bannerRowNum}`);
+
+        summaryRows.push(['#', 'Título']);
+        summaryRowStyles.push(1);
+
         const sheetRows = [['#', 'Título']];
         items.forEach((item, idx) => {
           const title = item.titulo || 'Sin título';
-          summaryRows.push([sec, String(idx + 1), title]);
+          summaryRows.push([String(idx + 1), title]);
+          summaryRowStyles.push(0);
           sheetRows.push([String(idx + 1), title]);
           totalTitles++;
         });
@@ -613,7 +629,7 @@
         categorySheets.push({
           name: sec,
           rows: sheetRows,
-          colWidths: [8, 52]
+          colWidths: [10, 56]
         });
       });
 
@@ -625,11 +641,18 @@
       const filename = `Titulos-Todas-las-Categorias-${getTodayDateString()}.xlsx`;
       window.exportToXlsx({
         filename,
+        sheetName: 'Todas las categorías',
+        rows: summaryRows,
+        colWidths: [10, 56],
+        rowStyles: summaryRowStyles,
+        merges: summaryMerges,
         sheets: [
           {
             name: 'Todas las categorías',
             rows: summaryRows,
-            colWidths: [22, 8, 52]
+            colWidths: [10, 56],
+            rowStyles: summaryRowStyles,
+            merges: summaryMerges
           },
           ...categorySheets
         ]
