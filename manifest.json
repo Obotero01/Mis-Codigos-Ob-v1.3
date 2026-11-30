@@ -1,0 +1,26 @@
+{
+  "name": "Mis Códigos-Ob",
+  "short_name": "Mis Códigos-Ob",
+  "description": "Biblioteca offline futurista para almacenar fragmentos de código y sitios web de programación.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#070b14",
+  "theme_color": "#0284c7",
+  "lang": "es",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

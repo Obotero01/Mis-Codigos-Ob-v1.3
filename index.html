@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="es" data-mode="dark" data-palette="azul">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0284c7" id="metaThemeColor" />
+  <meta name="description" content="Mis Códigos-Ob - Biblioteca offline futurista para guardar fragmentos de código y sitios web." />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Mis Códigos-Ob" />
+  <title>Mis Códigos-Ob</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- Fondo futurista animado -->
+  <div class="bg-grid" aria-hidden="true"></div>
+  <div class="bg-orb bg-orb-1" aria-hidden="true"></div>
+  <div class="bg-orb bg-orb-2" aria-hidden="true"></div>
+
+  <!-- Banner de actualización PWA -->
+  <div id="updateBanner" class="update-banner hidden" role="alert">
+    <span>⚡ Nueva versión disponible de <strong>Mis Códigos-Ob</strong> (<span id="newVersionTag"></span>)</span>
+    <button id="btnApplyUpdate" class="btn-3d btn-accent-alt" type="button">Actualizar ahora</button>
+  </div>
+
+  <div class="app-shell">
+    <!-- ENCABEZADO -->
+    <header class="app-header card-3d">
+      <div class="header-left">
+        <div class="title-wrap">
+          <h1 class="app-title">Mis Códigos-Ob</h1>
+          <div class="meta-pills">
+            <span id="versionBadge" class="pill pill-version">v1.3.0</span>
+            <span id="connectionBadge" class="pill pill-status">En línea</span>
+            <span id="backupBadge" class="pill pill-json">JSON interno OK</span>
+          </div>
+        </div>
+        <p class="app-subtitle">Biblioteca futurista de fragmentos de código y enlaces clave</p>
+      </div>
+
+      <div class="header-controls">
+        <!-- Paleta de colores degradados -->
+        <div class="palette-picker" role="group" aria-label="Paleta de colores">
+          <span class="control-label">Paleta:</span>
+          <div class="palette-swatches">
+            <button type="button" class="swatch swatch-verde" data-palette="verde" aria-label="Paleta Verde"></button>
+            <button type="button" class="swatch swatch-rojo" data-palette="rojo" aria-label="Paleta Rojo"></button>
+            <button type="button" class="swatch swatch-azul active" data-palette="azul" aria-label="Paleta Azul"></button>
+            <button type="button" class="swatch swatch-naranja" data-palette="naranja" aria-label="Paleta Naranja"></button>
+            <button type="button" class="swatch swatch-amarillo" data-palette="amarillo" aria-label="Paleta Amarillo"></button>
+          </div>
+        </div>
+
+        <!-- Modo Oscuro / Claro -->
+        <button id="btnToggleMode" class="btn-3d btn-mode" type="button" aria-label="Cambiar modo oscuro o claro">
+          <span id="modeIcon">🌙</span>
+          <span id="modeLabel">Oscuro</span>
+        </button>
+
+        <!-- Botón de copia JSON interna -->
+        <button id="btnInternalBackup" class="btn-3d btn-ghost" type="button">
+          <span>💾</span>
+          <span>Respaldo JSON</span>
+        </button>
+
+        <!-- Botón Instalar PWA -->
+        <button id="btnInstallApp" class="btn-3d btn-install" type="button">
+          <span>📲</span>
+          <span>Instalar App</span>
+        </button>
+      </div>
+
+      <!-- Logo en la parte superior derecha -->
+      <div class="header-logo-right">
+        <div class="logo-frame-3d">
+          <img src="./Logo_Ob.png" alt="Logo Mis Códigos-Ob" class="logo-img" />
+        </div>
+      </div>
+    </header>
+
+    <!-- NAVEGACIÓN DE PESTAÑAS / APARTADOS -->
+    <nav class="tabs-nav card-3d" role="tablist" aria-label="Apartados de códigos y sitios web">
+      <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="PSeint">
+        <span class="tab-name">PSeint</span>
+        <span class="tab-count" data-count-for="PSeint">0</span>
+      </button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="DevC++">
+        <span class="tab-name">DevC++</span>
+        <span class="tab-count" data-count-for="DevC++">0</span>
+      </button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="HTML">
+        <span class="tab-name">HTML</span>
+        <span class="tab-count" data-count-for="HTML">0</span>
+      </button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="Arduino">
+        <span class="tab-name">Arduino</span>
+        <span class="tab-count" data-count-for="Arduino">0</span>
+      </button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="Pyton">
+        <span class="tab-name">Pyton</span>
+        <span class="tab-count" data-count-for="Pyton">0</span>
+      </button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="Seudocódigos">
+        <span class="tab-name">Seudocódigos</span>
+        <span class="tab-count" data-count-for="Seudocódigos">0</span>
+      </button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="Otros">
+        <span class="tab-name">Otros</span>
+        <span class="tab-count" data-count-for="Otros">0</span>
+      </button>
+      <button type="button" class="tab-btn tab-btn-web" role="tab" aria-selected="false" data-tab="Sitios Web">
+        <span class="tab-name">🌐 Sitios Web</span>
+        <span class="tab-count" data-count-for="Sitios Web">0</span>
+      </button>
+    </nav>
+
+    <!-- CONTENIDO PRINCIPAL -->
+    <main class="main-content">
+      <!-- PANEL PARA APARTADOS DE CÓDIGO (PSeint, DevC++, HTML, Arduino, Pyton, Seudocódigos, Otros) -->
+      <section id="codeSection" class="workspace-panel">
+        <div class="toolbar-card card-3d">
+          <div class="toolbar-actions">
+            <button id="btnNuevoCodigo" class="btn-3d btn-nuevo" type="button">
+              <span>＋</span>
+              <span>Nuevo</span>
+            </button>
+            <button id="btnExportarJson" class="btn-3d btn-action" type="button">
+              <span>⬇</span>
+              <span>Exportar</span>
+            </button>
+            <button id="btnImportarJson" class="btn-3d btn-action" type="button">
+              <span>⬆</span>
+              <span>Importar</span>
+            </button>
+            <input id="inputImportJson" type="file" accept=".json,application/json" class="hidden" />
+            <button id="btnVerOcultar" class="btn-3d btn-toggle-list active" type="button">
+              <span id="verOcultarIcon">👁</span>
+              <span id="verOcultarText">Ver/Ocultar</span>
+            </button>
+            <div class="excel-dropdown" id="codeExcelDropdown">
+              <button
+                id="btnExportarCodigosExcel"
+                class="btn-3d btn-excel"
+                type="button"
+                aria-haspopup="menu"
+                aria-expanded="false"
+              >
+                <span>📊</span>
+                <span>Exportar Excel (XLSX)</span>
+                <span class="dropdown-caret" aria-hidden="true">▾</span>
+              </button>
+              <div
+                id="codeExcelMenu"
+                class="dropdown-menu-3d hidden"
+                role="menu"
+                aria-label="Exportar títulos de tarjetas a Excel"
+              >
+                <button type="button" class="dropdown-item dropdown-item-all" role="menuitem" data-excel-scope="TODAS">
+                  <span>📚 Todas las categorías</span>
+                  <span class="dropdown-count" data-excel-count="TODAS">0</span>
+                </button>
+                <div class="dropdown-divider" role="separator"></div>
+                <button type="button" class="dropdown-item" role="menuitem" data-excel-scope="PSeint">
+                  <span>PSeint</span>
+                  <span class="dropdown-count" data-excel-count="PSeint">0</span>
+                </button>
+                <button type="button" class="dropdown-item" role="menuitem" data-excel-scope="DevC++">
+                  <span>DevC++</span>
+                  <span class="dropdown-count" data-excel-count="DevC++">0</span>
+                </button>
+                <button type="button" class="dropdown-item" role="menuitem" data-excel-scope="HTML">
+                  <span>HTML</span>
+                  <span class="dropdown-count" data-excel-count="HTML">0</span>
+                </button>
+                <button type="button" class="dropdown-item" role="menuitem" data-excel-scope="Arduino">
+                  <span>Arduino</span>
+                  <span class="dropdown-count" data-excel-count="Arduino">0</span>
+                </button>
+                <button type="button" class="dropdown-item" role="menuitem" data-excel-scope="Pyton">
+                  <span>Pyton</span>
+                  <span class="dropdown-count" data-excel-count="Pyton">0</span>
+                </button>
+                <button type="button" class="dropdown-item" role="menuitem" data-excel-scope="Seudocódigos">
+                  <span>Seudocódigos</span>
+                  <span class="dropdown-count" data-excel-count="Seudocódigos">0</span>
+                </button>
+                <button type="button" class="dropdown-item" role="menuitem" data-excel-scope="Otros">
+                  <span>Otros</span>
+                  <span class="dropdown-count" data-excel-count="Otros">0</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="toolbar-search-stats">
+            <div class="search-box-3d">
+              <span class="search-icon">🔍</span>
+              <input
+                id="codeSearchInput"
+                type="search"
+                class="input-3d"
+                placeholder="Buscar por palabras clave en este apartado..."
+                autocomplete="off"
+              />
+            </div>
+            <div class="total-counter-3d" id="codeTotalCounter">
+              Total códigos: <strong id="codeTotalValue">0</strong>
+            </div>
+          </div>
+        </div>
+
+        <p class="selection-hint">💡 Las tarjetas se muestran en <strong>miniaturas por orden alfabético</strong>. Haz clic sobre cualquier miniatura para abrir su código y notas.</p>
+
+        <!-- Listado alfabético de tarjetas de código -->
+        <div id="codeListContainer" class="cards-container">
+          <!-- Renderizado dinámicamente -->
+        </div>
+      </section>
+
+      <!-- PANEL PARA SITIOS WEB -->
+      <section id="webSection" class="workspace-panel hidden">
+        <div class="toolbar-card card-3d">
+          <div class="toolbar-actions">
+            <button id="btnNuevoWeb" class="btn-3d btn-nuevo" type="button">
+              <span>＋</span>
+              <span>Nuevo</span>
+            </button>
+            <button id="btnEditarWeb" class="btn-3d btn-action" type="button">
+              <span>✏️</span>
+              <span>Editar</span>
+            </button>
+            <button id="btnBorrarWeb" class="btn-3d btn-danger" type="button">
+              <span>🗑</span>
+              <span>Borrar</span>
+            </button>
+            <div class="combo-wrap">
+              <label for="webCategoryCombo" class="combo-label">Lista:</label>
+              <select id="webCategoryCombo" class="select-3d">
+                <option value="TODAS">Todas las categorías</option>
+              </select>
+            </div>
+            <button id="btnExportarExcel" class="btn-3d btn-excel" type="button">
+              <span>📊</span>
+              <span>Exportar Excel (XLSX)</span>
+            </button>
+          </div>
+
+          <div class="toolbar-search-stats">
+            <div class="search-group-3d">
+              <div class="search-box-3d">
+                <span class="search-icon">🔍</span>
+                <input
+                  id="webSearchInput"
+                  type="search"
+                  class="input-3d"
+                  placeholder="Palabras clave o título..."
+                  autocomplete="off"
+                />
+              </div>
+              <button id="btnBuscarWeb" class="btn-3d btn-action" type="button">Buscar</button>
+            </div>
+            <div class="total-counter-3d" id="webTotalCounter">
+              Total sitios: <strong id="webTotalValue">0</strong>
+            </div>
+          </div>
+        </div>
+
+        <p class="selection-hint">💡 Haz clic en una miniatura para abrirla y seleccionarla para <strong>Editar</strong> o <strong>Borrar</strong>.</p>
+
+        <div id="webListContainer" class="web-grid">
+          <!-- Renderizado dinámicamente -->
+        </div>
+      </section>
+    </main>
+
+    <!-- PIE DE PÁGINA -->
+    <footer class="app-footer card-3d">
+      <p class="footer-author">Diseño de Oscar Ignacio Botero Henao con ayuda de la IA</p>
+      <p class="footer-meta">Mis Códigos-Ob • PWA Offline • <span id="footerVersion">v1.3.0</span></p>
+    </footer>
+  </div>
+
+  <!-- MODAL NUEVO / EDITAR CÓDIGO -->
+  <div id="codeModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="codeModalTitle">
+    <div class="modal-card card-3d">
+      <div class="modal-header">
+        <h2 id="codeModalTitle">Nuevo Código</h2>
+        <span id="codeModalSectionBadge" class="pill pill-accent">PSeint</span>
+      </div>
+
+      <form id="codeForm" class="modal-form">
+        <input type="hidden" id="codeEditId" value="" />
+
+        <div class="form-group">
+          <label for="codeTitleInput">Título *</label>
+          <input id="codeTitleInput" type="text" class="input-3d" required placeholder="Ej: Ordenamiento burbuja en arreglo" />
+        </div>
+
+        <div class="form-group">
+          <label for="codeKeywordsInput">Palabras Clave <small>(separadas por comas)</small></label>
+          <input id="codeKeywordsInput" type="text" class="input-3d" placeholder="Ej: ciclo, arreglo, ordenar, algoritmo" />
+        </div>
+
+        <div class="form-group">
+          <label for="codeContentInput">Código * <small>(conserva el formato exacto e indentación; se ajusta al contenido)</small></label>
+          <textarea
+            id="codeContentInput"
+            class="input-3d code-textarea"
+            rows="8"
+            required
+            spellcheck="false"
+            placeholder="Digita o pega aquí tu código..."
+          ></textarea>
+        </div>
+
+        <div class="form-group">
+          <div class="notes-header">
+            <label>Notas <small>(renglones independientes estilo lista)</small></label>
+            <button id="btnAddNoteLine" type="button" class="btn-3d btn-mini">+ Agregar renglón</button>
+          </div>
+          <div id="notesListEditor" class="notes-list-editor">
+            <!-- Renglones independientes agregados dinámicamente -->
+          </div>
+        </div>
+
+        <div class="modal-actions">
+          <button id="btnCancelCode" type="button" class="btn-3d btn-cancel">Cancelar</button>
+          <button id="btnSaveCode" type="submit" class="btn-3d btn-save">Guardar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL NUEVO / EDITAR SITIO WEB -->
+  <div id="webModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="webModalTitle">
+    <div class="modal-card card-3d modal-card-sm">
+      <div class="modal-header">
+        <h2 id="webModalTitle">Nuevo Sitio Web</h2>
+        <span class="pill pill-accent">Sitios Web</span>
+      </div>
+
+      <form id="webForm" class="modal-form">
+        <input type="hidden" id="webEditId" value="" />
+
+        <div class="form-group">
+          <label for="webTitleInput">Título *</label>
+          <input id="webTitleInput" type="text" class="input-3d" required placeholder="Ej: Documentación oficial de Arduino" />
+        </div>
+
+        <div class="form-group">
+          <label for="webCategoryInput">Categoría</label>
+          <div class="combobox-3d" id="webCategoryCombobox">
+            <div class="combobox-input-wrap">
+              <input
+                id="webCategoryInput"
+                type="text"
+                class="input-3d combobox-input"
+                placeholder="General (o elige / escribe una categoría)..."
+                autocomplete="off"
+                role="combobox"
+                aria-autocomplete="list"
+                aria-expanded="false"
+                aria-controls="webCategoryMenu"
+              />
+              <button
+                id="btnWebCategoryToggle"
+                type="button"
+                class="combobox-toggle"
+                aria-label="Desplegar categorías"
+                aria-expanded="false"
+              >
+                <span class="combobox-caret" aria-hidden="true">▾</span>
+              </button>
+            </div>
+            <div
+              id="webCategoryMenu"
+              class="combobox-menu-3d hidden"
+              role="listbox"
+              aria-label="Categorías de Sitios Web"
+            ></div>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="webUrlInput">Página Web</label>
+          <input id="webUrlInput" type="url" class="input-3d" placeholder="https://..." />
+        </div>
+
+        <div class="form-group">
+          <label for="webVideoInput">Video</label>
+          <input id="webVideoInput" type="url" class="input-3d" placeholder="https://youtube.com/..." />
+        </div>
+
+        <div class="form-group">
+          <label for="webGithubInput">GitHub</label>
+          <input id="webGithubInput" type="url" class="input-3d" placeholder="https://github.com/..." />
+        </div>
+
+        <div class="form-group">
+          <label for="webKeywordsInput">Palabras clave <small>(para la búsqueda, separadas por comas)</small></label>
+          <input id="webKeywordsInput" type="text" class="input-3d" placeholder="Ej: sensores, pines, tutorial, referencia" />
+        </div>
+
+        <div class="modal-actions">
+          <button id="btnCancelWeb" type="button" class="btn-3d btn-cancel">Cancelar</button>
+          <button id="btnSaveWeb" type="submit" class="btn-3d btn-save">Guardar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL RESPALDO INTERNO JSON -->
+  <div id="backupModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="backupModalTitle">
+    <div class="modal-card card-3d modal-card-sm">
+      <div class="modal-header">
+        <h2 id="backupModalTitle">Copia Interna en JSON</h2>
+        <span class="pill pill-json">Auto-guardado</span>
+      </div>
+      <div class="modal-form">
+        <p class="backup-desc">La aplicación mantiene automáticamente una copia interna en formato JSON en tu dispositivo (LocalStorage + IndexedDB) para funcionar sin internet.</p>
+        <div class="form-group">
+          <label for="backupJsonPreview">Vista previa JSON interna:</label>
+          <textarea id="backupJsonPreview" class="input-3d code-textarea" rows="10" readonly></textarea>
+        </div>
+        <div class="modal-actions">
+          <button id="btnCopyInternalJson" type="button" class="btn-3d btn-action">Copiar JSON</button>
+          <button id="btnDownloadInternalJson" type="button" class="btn-3d btn-save">Descargar JSON</button>
+          <button id="btnCloseBackup" type="button" class="btn-3d btn-cancel">Cerrar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL GUÍA DE INSTALACIÓN -->
+  <div id="installModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="installModalTitle">
+    <div class="modal-card card-3d modal-card-sm">
+      <div class="modal-header">
+        <h2 id="installModalTitle">Instalar Mis Códigos-Ob</h2>
+        <span class="pill pill-accent">PWA Offline</span>
+      </div>
+      <div class="modal-form">
+        <div id="installInstructionsContent" class="install-instructions"></div>
+        <div class="modal-actions">
+          <button id="btnCloseInstall" type="button" class="btn-3d btn-save">Entendido</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST DE NOTIFICACIONES -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <script src="./xlsx-export.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
