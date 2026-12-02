@@ -25,7 +25,7 @@
   const STORAGE_DATA_KEY = 'mis_codigos_ob_data_v1';
   const STORAGE_JSON_BACKUP_KEY = 'mis_codigos_ob_json_backup';
   const STORAGE_PREFS_KEY = 'mis_codigos_ob_prefs_v1';
-  const FALLBACK_VERSION = '1.5.0';
+  const FALLBACK_VERSION = '1.6.0';
 
   const PALETTE_THEME_COLOR = {
     verde: '#059669',
@@ -1340,8 +1340,8 @@
           return;
         }
 
-        // Modo: Actualizar solo modificadas + agregar nuevas
-        const stats = { added: 0, updated: 0, unchanged: 0 };
+        // Modo: Actualizar modificadas, agregar nuevas y eliminar las que ya no están
+        const stats = { added: 0, updated: 0, removed: 0, unchanged: 0 };
 
         if (isFullBackup) {
           CODE_SECTIONS.forEach((sec) => {
@@ -1349,6 +1349,7 @@
               const res = mergeCodeItems(sec, parsed.codes[sec]);
               stats.added += res.added;
               stats.updated += res.updated;
+              stats.removed += res.removed;
               stats.unchanged += res.unchanged;
             }
           });
@@ -1356,6 +1357,7 @@
             const webRes = mergeWebsiteItems(parsed.websites);
             stats.added += webRes.added;
             stats.updated += webRes.updated;
+            stats.removed += webRes.removed;
             stats.unchanged += webRes.unchanged;
           }
         } else {
@@ -1365,16 +1367,17 @@
           const res = mergeCodeItems(targetSec, rawItems);
           stats.added += res.added;
           stats.updated += res.updated;
+          stats.removed += res.removed;
           stats.unchanged += res.unchanged;
         }
 
         persistLibrary();
         renderAll();
-        if (stats.added === 0 && stats.updated === 0) {
+        if (stats.added === 0 && stats.updated === 0 && stats.removed === 0) {
           showToast(`Sin cambios: todas las tarjetas (${stats.unchanged}) ya estaban actualizadas.`);
         } else {
           showToast(
-            `Importación lista: ${stats.added} nueva(s), ${stats.updated} actualizada(s), ${stats.unchanged} sin cambios.`
+            `Importación lista: ${stats.added} nueva(s), ${stats.updated} actualizada(s), ${stats.removed} eliminada(s), ${stats.unchanged} sin cambios.`
           );
         }
       } catch (err) {
@@ -1385,70 +1388,109 @@
   }
 
   function mergeCodeItems(section, items) {
-    const result = { added: 0, updated: 0, unchanged: 0 };
-    const targetList = library.codes[section];
+    const result = { added: 0, updated: 0, removed: 0, unchanged: 0 };
+    const currentList = library.codes[section] || [];
+    const matchedExistingIds = new Set();
+    const nextList = [];
+    const validEntries = [];
+    const incomingIds = new Set();
+
     items.forEach((item) => {
       if (!item || (!item.titulo && !item.codigo)) return;
-      const incoming = normalizeCodeItem(item);
+      const rawId = item.id ? String(item.id) : '';
+      if (rawId) incomingIds.add(rawId);
+      validEntries.push({ raw: item, rawId, incoming: normalizeCodeItem(item) });
+    });
+
+    validEntries.forEach(({ raw, rawId, incoming }) => {
       const incomingTitleKey = incoming.titulo.toLowerCase();
 
-      let existingIdx = -1;
-      if (item.id) {
-        existingIdx = targetList.findIndex((existing) => existing.id === item.id);
+      let existing = null;
+      if (rawId) {
+        existing = currentList.find((c) => c.id === rawId && !matchedExistingIds.has(c.id)) || null;
       }
-      if (existingIdx === -1) {
-        existingIdx = targetList.findIndex(
-          (existing) => (existing.titulo || '').trim().toLowerCase() === incomingTitleKey
-        );
+      if (!existing) {
+        existing =
+          currentList.find(
+            (c) =>
+              (c.titulo || '').trim().toLowerCase() === incomingTitleKey &&
+              !matchedExistingIds.has(c.id) &&
+              !incomingIds.has(c.id)
+          ) || null;
       }
 
-      if (existingIdx === -1) {
-        targetList.push(incoming);
+      if (!existing) {
+        nextList.push(incoming);
         result.added++;
       } else {
-        const existing = targetList[existingIdx];
+        matchedExistingIds.add(existing.id);
         if (hasCodeItemChanged(existing, incoming)) {
-          targetList[existingIdx] = {
+          nextList.push({
             ...existing,
             titulo: incoming.titulo,
             palabrasClave: incoming.palabrasClave,
             codigo: incoming.codigo,
             notas: incoming.notas,
-            updatedAt: item.updatedAt || new Date().toISOString()
-          };
+            updatedAt: raw.updatedAt || new Date().toISOString()
+          });
           result.updated++;
         } else {
+          nextList.push(existing);
           result.unchanged++;
         }
       }
     });
+
+    currentList.forEach((existing) => {
+      if (!matchedExistingIds.has(existing.id)) {
+        expandedCodeIds.delete(existing.id);
+        result.removed++;
+      }
+    });
+
+    library.codes[section] = nextList;
     return result;
   }
 
   function mergeWebsiteItems(items) {
-    const result = { added: 0, updated: 0, unchanged: 0 };
+    const result = { added: 0, updated: 0, removed: 0, unchanged: 0 };
+    const currentList = library.websites || [];
+    const matchedExistingIds = new Set();
+    const nextList = [];
+    const validEntries = [];
+    const incomingIds = new Set();
+
     items.forEach((site) => {
       if (!site || !site.titulo) return;
-      const incoming = normalizeWebsiteItem(site);
+      const rawId = site.id ? String(site.id) : '';
+      if (rawId) incomingIds.add(rawId);
+      validEntries.push({ raw: site, rawId, incoming: normalizeWebsiteItem(site) });
+    });
+
+    validEntries.forEach(({ raw, rawId, incoming }) => {
       const incomingTitleKey = incoming.titulo.toLowerCase();
 
-      let existingIdx = -1;
-      if (site.id) {
-        existingIdx = library.websites.findIndex((existing) => existing.id === site.id);
+      let existing = null;
+      if (rawId) {
+        existing = currentList.find((s) => s.id === rawId && !matchedExistingIds.has(s.id)) || null;
       }
-      if (existingIdx === -1) {
-        existingIdx = library.websites.findIndex(
-          (existing) => (existing.titulo || '').trim().toLowerCase() === incomingTitleKey
-        );
+      if (!existing) {
+        existing =
+          currentList.find(
+            (s) =>
+              (s.titulo || '').trim().toLowerCase() === incomingTitleKey &&
+              !matchedExistingIds.has(s.id) &&
+              !incomingIds.has(s.id)
+          ) || null;
       }
 
-      if (existingIdx === -1) {
-        library.websites.push(incoming);
+      if (!existing) {
+        nextList.push(incoming);
         result.added++;
       } else {
-        const existing = library.websites[existingIdx];
+        matchedExistingIds.add(existing.id);
         if (hasWebsiteItemChanged(existing, incoming)) {
-          library.websites[existingIdx] = {
+          nextList.push({
             ...existing,
             titulo: incoming.titulo,
             categoria: incoming.categoria,
@@ -1457,14 +1499,25 @@
             github: incoming.github,
             palabrasClave: incoming.palabrasClave,
             comentarios: incoming.comentarios,
-            updatedAt: site.updatedAt || new Date().toISOString()
-          };
+            updatedAt: raw.updatedAt || new Date().toISOString()
+          });
           result.updated++;
         } else {
+          nextList.push(existing);
           result.unchanged++;
         }
       }
     });
+
+    currentList.forEach((existing) => {
+      if (!matchedExistingIds.has(existing.id)) {
+        expandedWebIds.delete(existing.id);
+        if (selectedWebId === existing.id) selectedWebId = null;
+        result.removed++;
+      }
+    });
+
+    library.websites = nextList;
     return result;
   }
 

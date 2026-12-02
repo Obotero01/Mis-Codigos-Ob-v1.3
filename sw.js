@@ -3,7 +3,7 @@
 // Al cambiar este número, el navegador detectará la actualización automáticamente
 // y actualizará la PWA instalada en PC y celular.
 // ============================================================================
-const APP_VERSION = '1.5.0';
+const APP_VERSION = '1.6.0';
 const CACHE_NAME = `mis-codigos-ob-v${APP_VERSION}`;
 
 const APP_ASSETS = [
