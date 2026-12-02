@@ -25,7 +25,7 @@
   const STORAGE_DATA_KEY = 'mis_codigos_ob_data_v1';
   const STORAGE_JSON_BACKUP_KEY = 'mis_codigos_ob_json_backup';
   const STORAGE_PREFS_KEY = 'mis_codigos_ob_prefs_v1';
-  const FALLBACK_VERSION = '1.4.0';
+  const FALLBACK_VERSION = '1.5.0';
 
   const PALETTE_THEME_COLOR = {
     verde: '#059669',
@@ -40,6 +40,7 @@
   let activeTab = 'PSeint';
   let listVisible = true;
   let selectedWebId = null;
+  let pendingImportMode = 'merge';
   const expandedCodeIds = new Set();
   const expandedWebIds = new Set();
   let deferredInstallPrompt = null;
@@ -76,7 +77,10 @@
     // Toolbar Códigos
     btnNuevoCodigo: document.getElementById('btnNuevoCodigo'),
     btnExportarJson: document.getElementById('btnExportarJson'),
+    importJsonDropdown: document.getElementById('importJsonDropdown'),
     btnImportarJson: document.getElementById('btnImportarJson'),
+    importJsonMenu: document.getElementById('importJsonMenu'),
+    importModeItems: document.querySelectorAll('#importJsonMenu [data-import-mode]'),
     inputImportJson: document.getElementById('inputImportJson'),
     btnVerOcultar: document.getElementById('btnVerOcultar'),
     verOcultarText: document.getElementById('verOcultarText'),
@@ -126,6 +130,8 @@
     webVideoInput: document.getElementById('webVideoInput'),
     webGithubInput: document.getElementById('webGithubInput'),
     webKeywordsInput: document.getElementById('webKeywordsInput'),
+    btnAddWebCommentLine: document.getElementById('btnAddWebCommentLine'),
+    webCommentsListEditor: document.getElementById('webCommentsListEditor'),
     btnCancelWeb: document.getElementById('btnCancelWeb'),
 
     // Modal Respaldo Interno JSON
@@ -198,38 +204,64 @@
     localStorage.setItem(STORAGE_PREFS_KEY, JSON.stringify(prefs));
   }
 
+  function normalizeTextList(raw) {
+    if (Array.isArray(raw)) {
+      return raw.map((item) => String(item ?? '').trim()).filter((n) => n !== '');
+    }
+    if (raw) {
+      return String(raw)
+        .split(/\r?\n/)
+        .map((n) => n.trim())
+        .filter((n) => n !== '');
+    }
+    return [];
+  }
+
+  function normalizeCodeItem(item) {
+    const now = new Date().toISOString();
+    return {
+      id: item.id || generateId(),
+      titulo: String(item.titulo || 'Sin título').trim() || 'Sin título',
+      palabrasClave: String(item.palabrasClave || '').trim(),
+      codigo: String(item.codigo || ''),
+      notas: normalizeTextList(item.notas),
+      createdAt: item.createdAt || now,
+      updatedAt: item.updatedAt || now
+    };
+  }
+
+  function normalizeWebsiteItem(site) {
+    const now = new Date().toISOString();
+    return {
+      id: site.id || generateId(),
+      titulo: String(site.titulo || 'Sin título').trim() || 'Sin título',
+      categoria: String(site.categoria || 'General').trim() || 'General',
+      paginaWeb: String(site.paginaWeb || '').trim(),
+      video: String(site.video || '').trim(),
+      github: String(site.github || '').trim(),
+      palabrasClave: String(site.palabrasClave || '').trim(),
+      comentarios: normalizeTextList(site.comentarios),
+      createdAt: site.createdAt || now,
+      updatedAt: site.updatedAt || now
+    };
+  }
+
   function normalizeLibrary(raw) {
     const base = createEmptyLibrary();
     if (!raw || typeof raw !== 'object') return base;
     if (raw.codes && typeof raw.codes === 'object') {
       CODE_SECTIONS.forEach((sec) => {
         if (Array.isArray(raw.codes[sec])) {
-          base.codes[sec] = raw.codes[sec].map((item) => ({
-            id: item.id || generateId(),
-            titulo: String(item.titulo || 'Sin título'),
-            palabrasClave: String(item.palabrasClave || ''),
-            codigo: String(item.codigo || ''),
-            notas: Array.isArray(item.notas)
-              ? item.notas.map(String).filter((n) => n.trim() !== '')
-              : (item.notas ? String(item.notas).split(/\r?\n/).filter((n) => n.trim() !== '') : []),
-            createdAt: item.createdAt || new Date().toISOString(),
-            updatedAt: item.updatedAt || new Date().toISOString()
-          }));
+          base.codes[sec] = raw.codes[sec]
+            .filter((item) => item && (item.titulo || item.codigo))
+            .map((item) => normalizeCodeItem(item));
         }
       });
     }
     if (Array.isArray(raw.websites)) {
-      base.websites = raw.websites.map((site) => ({
-        id: site.id || generateId(),
-        titulo: String(site.titulo || 'Sin título'),
-        categoria: String(site.categoria || 'General').trim() || 'General',
-        paginaWeb: String(site.paginaWeb || ''),
-        video: String(site.video || ''),
-        github: String(site.github || ''),
-        palabrasClave: String(site.palabrasClave || ''),
-        createdAt: site.createdAt || new Date().toISOString(),
-        updatedAt: site.updatedAt || new Date().toISOString()
-      }));
+      base.websites = raw.websites
+        .filter((site) => site && site.titulo)
+        .map((site) => normalizeWebsiteItem(site));
     }
     return base;
   }
@@ -335,12 +367,36 @@
     // Botones apartado Códigos
     els.btnNuevoCodigo.addEventListener('click', () => openCodeModal());
     els.btnExportarJson.addEventListener('click', exportCurrentSectionJson);
-    els.btnImportarJson.addEventListener('click', () => els.inputImportJson.click());
+    if (els.btnImportarJson && els.importJsonMenu) {
+      els.btnImportarJson.addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleImportMenu();
+      });
+      els.importModeItems.forEach((itemBtn) => {
+        itemBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          pendingImportMode = itemBtn.dataset.importMode === 'replace' ? 'replace' : 'merge';
+          closeImportMenu();
+          els.inputImportJson.click();
+        });
+      });
+      document.addEventListener('click', (e) => {
+        if (els.importJsonDropdown && !els.importJsonDropdown.contains(e.target)) {
+          closeImportMenu();
+        }
+      });
+    } else if (els.btnImportarJson) {
+      els.btnImportarJson.addEventListener('click', () => {
+        pendingImportMode = 'merge';
+        els.inputImportJson.click();
+      });
+    }
     els.inputImportJson.addEventListener('change', handleImportJson);
     els.btnVerOcultar.addEventListener('click', toggleCodeListVisibility);
     if (els.btnExportarCodigosExcel && els.codeExcelMenu) {
       els.btnExportarCodigosExcel.addEventListener('click', (e) => {
         e.stopPropagation();
+        closeImportMenu();
         toggleCodeExcelMenu();
       });
       els.codeExcelItems.forEach((itemBtn) => {
@@ -403,6 +459,9 @@
     // Modal Sitio Web
     els.btnCancelWeb.addEventListener('click', closeWebModal);
     els.webForm.addEventListener('submit', handleSaveWebsite);
+    if (els.btnAddWebCommentLine) {
+      els.btnAddWebCommentLine.addEventListener('click', () => addWebCommentLineInput('', true));
+    }
     if (els.webCategoryInput && els.btnWebCategoryToggle && els.webCategoryMenu) {
       els.webCategoryInput.addEventListener('focus', () => openWebCategoryMenu(true));
       els.webCategoryInput.addEventListener('click', () => openWebCategoryMenu(true));
@@ -471,6 +530,7 @@
         }
         closeAllModals();
         closeCodeExcelMenu();
+        closeImportMenu();
       }
     });
     [els.codeModal, els.webModal, els.backupModal, els.installModal].forEach((backdrop) => {
@@ -499,6 +559,7 @@
   function switchTab(tabName) {
     if (!ALL_TABS.includes(tabName)) return;
     closeCodeExcelMenu();
+    closeImportMenu();
     activeTab = tabName;
 
     els.tabButtons.forEach((btn) => {
@@ -565,6 +626,7 @@
   function toggleCodeExcelMenu() {
     if (!els.codeExcelDropdown || !els.codeExcelMenu || !els.btnExportarCodigosExcel) return;
     const willOpen = els.codeExcelMenu.classList.contains('hidden');
+    if (willOpen) closeImportMenu();
     els.codeExcelMenu.classList.toggle('hidden', !willOpen);
     els.codeExcelDropdown.classList.toggle('open', willOpen);
     els.btnExportarCodigosExcel.setAttribute('aria-expanded', String(willOpen));
@@ -575,6 +637,22 @@
     els.codeExcelMenu.classList.add('hidden');
     els.codeExcelDropdown.classList.remove('open');
     els.btnExportarCodigosExcel.setAttribute('aria-expanded', 'false');
+  }
+
+  function toggleImportMenu() {
+    if (!els.importJsonDropdown || !els.importJsonMenu || !els.btnImportarJson) return;
+    const willOpen = els.importJsonMenu.classList.contains('hidden');
+    if (willOpen) closeCodeExcelMenu();
+    els.importJsonMenu.classList.toggle('hidden', !willOpen);
+    els.importJsonDropdown.classList.toggle('open', willOpen);
+    els.btnImportarJson.setAttribute('aria-expanded', String(willOpen));
+  }
+
+  function closeImportMenu() {
+    if (!els.importJsonDropdown || !els.importJsonMenu || !els.btnImportarJson) return;
+    els.importJsonMenu.classList.add('hidden');
+    els.importJsonDropdown.classList.remove('open');
+    els.btnImportarJson.setAttribute('aria-expanded', 'false');
   }
 
   function sanitizeFilenamePart(text) {
@@ -964,13 +1042,15 @@
     textarea.style.height = `${nextHeight}px`;
   }
 
-  function renderNotesEditor(lines) {
-    els.notesListEditor.innerHTML = '';
+  function renderLineListEditor(container, lines, placeholder) {
+    if (!container) return;
+    container.innerHTML = '';
     const list = lines && lines.length ? lines : [''];
-    list.forEach((line) => addNoteLineInput(line, false));
+    list.forEach((line) => addLineListInput(container, line, false, null, placeholder));
   }
 
-  function addNoteLineInput(value = '', shouldFocus = true, insertAfterRow = null) {
+  function addLineListInput(container, value = '', shouldFocus = true, insertAfterRow = null, placeholder = '') {
+    if (!container) return null;
     const row = document.createElement('div');
     row.className = 'note-line-row';
 
@@ -982,12 +1062,12 @@
     input.type = 'text';
     input.className = 'input-3d note-line-input';
     input.value = value;
-    input.placeholder = 'Escribe un renglón de nota y pulsa Enter para otro...';
+    input.placeholder = placeholder;
 
     input.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
         e.preventDefault();
-        addNoteLineInput('', true, row);
+        addLineListInput(container, '', true, row, placeholder);
       }
     });
 
@@ -1000,7 +1080,7 @@
           input.value = input.value ? `${input.value} ${parts[0]}` : parts[0];
           let anchor = row;
           for (let i = 1; i < parts.length; i++) {
-            anchor = addNoteLineInput(parts[i], false, anchor);
+            anchor = addLineListInput(container, parts[i], false, anchor, placeholder);
           }
         }
       }
@@ -1012,7 +1092,7 @@
     removeBtn.textContent = '×';
     removeBtn.setAttribute('aria-label', 'Eliminar este renglón');
     removeBtn.addEventListener('click', () => {
-      if (els.notesListEditor.children.length <= 1) {
+      if (container.children.length <= 1) {
         input.value = '';
         input.focus();
       } else {
@@ -1022,14 +1102,50 @@
 
     row.append(bullet, input, removeBtn);
 
-    if (insertAfterRow && insertAfterRow.parentNode === els.notesListEditor) {
+    if (insertAfterRow && insertAfterRow.parentNode === container) {
       insertAfterRow.after(row);
     } else {
-      els.notesListEditor.appendChild(row);
+      container.appendChild(row);
     }
 
     if (shouldFocus) input.focus();
     return row;
+  }
+
+  function renderNotesEditor(lines) {
+    renderLineListEditor(
+      els.notesListEditor,
+      lines,
+      'Escribe un renglón de nota y pulsa Enter para otro...'
+    );
+  }
+
+  function addNoteLineInput(value = '', shouldFocus = true, insertAfterRow = null) {
+    return addLineListInput(
+      els.notesListEditor,
+      value,
+      shouldFocus,
+      insertAfterRow,
+      'Escribe un renglón de nota y pulsa Enter para otro...'
+    );
+  }
+
+  function renderWebCommentsEditor(lines) {
+    renderLineListEditor(
+      els.webCommentsListEditor,
+      lines,
+      'Escribe un comentario y pulsa Enter para otro renglón...'
+    );
+  }
+
+  function addWebCommentLineInput(value = '', shouldFocus = true, insertAfterRow = null) {
+    return addLineListInput(
+      els.webCommentsListEditor,
+      value,
+      shouldFocus,
+      insertAfterRow,
+      'Escribe un comentario y pulsa Enter para otro renglón...'
+    );
   }
 
   function handleSaveCode(e) {
@@ -1128,56 +1244,139 @@
     setTimeout(() => URL.revokeObjectURL(url), 1500);
   }
 
+  function arraysEqual(a, b) {
+    const arrA = Array.isArray(a) ? a : [];
+    const arrB = Array.isArray(b) ? b : [];
+    if (arrA.length !== arrB.length) return false;
+    for (let i = 0; i < arrA.length; i++) {
+      if (arrA[i] !== arrB[i]) return false;
+    }
+    return true;
+  }
+
+  function hasCodeItemChanged(existing, incoming) {
+    return (
+      (existing.titulo || '') !== (incoming.titulo || '') ||
+      (existing.palabrasClave || '') !== (incoming.palabrasClave || '') ||
+      (existing.codigo || '') !== (incoming.codigo || '') ||
+      !arraysEqual(normalizeTextList(existing.notas), normalizeTextList(incoming.notas))
+    );
+  }
+
+  function hasWebsiteItemChanged(existing, incoming) {
+    return (
+      (existing.titulo || '') !== (incoming.titulo || '') ||
+      (existing.categoria || 'General') !== (incoming.categoria || 'General') ||
+      (existing.paginaWeb || '') !== (incoming.paginaWeb || '') ||
+      (existing.video || '') !== (incoming.video || '') ||
+      (existing.github || '') !== (incoming.github || '') ||
+      (existing.palabrasClave || '') !== (incoming.palabrasClave || '') ||
+      !arraysEqual(normalizeTextList(existing.comentarios), normalizeTextList(incoming.comentarios))
+    );
+  }
+
   function handleImportJson(event) {
     const file = event.target.files && event.target.files[0];
     event.target.value = '';
     if (!file) return;
 
+    const importMode = pendingImportMode === 'replace' ? 'replace' : 'merge';
+
     const reader = new FileReader();
     reader.onload = () => {
       try {
         const parsed = JSON.parse(String(reader.result));
-        let importedCount = 0;
+        const isFullBackup = Boolean(parsed && parsed.codes && typeof parsed.codes === 'object');
+        const isSectionExport = Boolean(parsed && Array.isArray(parsed.items));
+        const isArrayExport = Array.isArray(parsed);
 
-        if (parsed && parsed.codes && typeof parsed.codes === 'object') {
-          // Formato respaldo completo
-          CODE_SECTIONS.forEach((sec) => {
-            if (Array.isArray(parsed.codes[sec])) {
-              importedCount += mergeCodeItems(sec, parsed.codes[sec]);
-            }
-          });
-          if (Array.isArray(parsed.websites)) {
-            parsed.websites.forEach((site) => {
-              if (!library.websites.some((w) => w.id === site.id)) {
-                library.websites.push({
-                  id: site.id || generateId(),
-                  titulo: String(site.titulo || 'Sin título'),
-                  categoria: String(site.categoria || 'General'),
-                  paginaWeb: String(site.paginaWeb || ''),
-                  video: String(site.video || ''),
-                  github: String(site.github || ''),
-                  palabrasClave: String(site.palabrasClave || ''),
-                  createdAt: site.createdAt || new Date().toISOString(),
-                  updatedAt: site.updatedAt || new Date().toISOString()
-                });
-                importedCount++;
-              }
-            });
-          }
-        } else if (parsed && Array.isArray(parsed.items)) {
-          // Formato de exportación de un apartado
-          const targetSec = CODE_SECTIONS.includes(parsed.apartado) ? parsed.apartado : activeTab;
-          importedCount += mergeCodeItems(targetSec, parsed.items);
-        } else if (Array.isArray(parsed)) {
-          importedCount += mergeCodeItems(activeTab, parsed);
-        } else {
+        if (!isFullBackup && !isSectionExport && !isArrayExport) {
           showToast('El archivo JSON no tiene un formato válido de Mis Códigos-Ob.');
           return;
         }
 
+        if (importMode === 'replace') {
+          if (isFullBackup) {
+            if (
+              !confirm(
+                '¿Seguro que deseas reemplazar TODOS los códigos y sitios web actuales con el contenido de este archivo? Se perderán las tarjetas que no estén en el archivo.'
+              )
+            ) {
+              return;
+            }
+            library = normalizeLibrary(parsed);
+            expandedCodeIds.clear();
+            expandedWebIds.clear();
+            selectedWebId = null;
+            persistLibrary();
+            renderAll();
+            const totalCodes = CODE_SECTIONS.reduce((acc, sec) => acc + library.codes[sec].length, 0);
+            showToast(
+              `Reemplazo completado: ${totalCodes} código(s) y ${library.websites.length} sitio(s) web.`
+            );
+            return;
+          }
+
+          const targetSec =
+            isSectionExport && CODE_SECTIONS.includes(parsed.apartado) ? parsed.apartado : activeTab;
+          const rawItems = isSectionExport ? parsed.items : parsed;
+          const normalizedItems = rawItems
+            .filter((item) => item && (item.titulo || item.codigo))
+            .map((item) => normalizeCodeItem(item));
+
+          if (
+            !confirm(
+              `¿Seguro que deseas reemplazar TODAS las tarjetas de "${targetSec}" con las ${normalizedItems.length} tarjeta(s) de este archivo?`
+            )
+          ) {
+            return;
+          }
+
+          library.codes[targetSec] = normalizedItems;
+          expandedCodeIds.clear();
+          persistLibrary();
+          renderAll();
+          showToast(`Apartado "${targetSec}" reemplazado con ${normalizedItems.length} código(s).`);
+          return;
+        }
+
+        // Modo: Actualizar solo modificadas + agregar nuevas
+        const stats = { added: 0, updated: 0, unchanged: 0 };
+
+        if (isFullBackup) {
+          CODE_SECTIONS.forEach((sec) => {
+            if (Array.isArray(parsed.codes[sec])) {
+              const res = mergeCodeItems(sec, parsed.codes[sec]);
+              stats.added += res.added;
+              stats.updated += res.updated;
+              stats.unchanged += res.unchanged;
+            }
+          });
+          if (Array.isArray(parsed.websites)) {
+            const webRes = mergeWebsiteItems(parsed.websites);
+            stats.added += webRes.added;
+            stats.updated += webRes.updated;
+            stats.unchanged += webRes.unchanged;
+          }
+        } else {
+          const targetSec =
+            isSectionExport && CODE_SECTIONS.includes(parsed.apartado) ? parsed.apartado : activeTab;
+          const rawItems = isSectionExport ? parsed.items : parsed;
+          const res = mergeCodeItems(targetSec, rawItems);
+          stats.added += res.added;
+          stats.updated += res.updated;
+          stats.unchanged += res.unchanged;
+        }
+
         persistLibrary();
         renderAll();
-        showToast(`Importación completada: ${importedCount} registro(s) agregado(s).`);
+        if (stats.added === 0 && stats.updated === 0) {
+          showToast(`Sin cambios: todas las tarjetas (${stats.unchanged}) ya estaban actualizadas.`);
+        } else {
+          showToast(
+            `Importación lista: ${stats.added} nueva(s), ${stats.updated} actualizada(s), ${stats.unchanged} sin cambios.`
+          );
+        }
       } catch (err) {
         showToast('Error al leer el archivo JSON.');
       }
@@ -1186,31 +1385,87 @@
   }
 
   function mergeCodeItems(section, items) {
-    let added = 0;
+    const result = { added: 0, updated: 0, unchanged: 0 };
     const targetList = library.codes[section];
     items.forEach((item) => {
       if (!item || (!item.titulo && !item.codigo)) return;
-      const exists = targetList.some(
-        (existing) =>
-          (item.id && existing.id === item.id) ||
-          (existing.titulo === item.titulo && existing.codigo === item.codigo)
-      );
-      if (!exists) {
-        targetList.push({
-          id: item.id || generateId(),
-          titulo: String(item.titulo || 'Sin título'),
-          palabrasClave: String(item.palabrasClave || ''),
-          codigo: String(item.codigo || ''),
-          notas: Array.isArray(item.notas)
-            ? item.notas.map(String).filter((n) => n.trim() !== '')
-            : (item.notas ? String(item.notas).split(/\r?\n/).filter((n) => n.trim() !== '') : []),
-          createdAt: item.createdAt || new Date().toISOString(),
-          updatedAt: item.updatedAt || new Date().toISOString()
-        });
-        added++;
+      const incoming = normalizeCodeItem(item);
+      const incomingTitleKey = incoming.titulo.toLowerCase();
+
+      let existingIdx = -1;
+      if (item.id) {
+        existingIdx = targetList.findIndex((existing) => existing.id === item.id);
+      }
+      if (existingIdx === -1) {
+        existingIdx = targetList.findIndex(
+          (existing) => (existing.titulo || '').trim().toLowerCase() === incomingTitleKey
+        );
+      }
+
+      if (existingIdx === -1) {
+        targetList.push(incoming);
+        result.added++;
+      } else {
+        const existing = targetList[existingIdx];
+        if (hasCodeItemChanged(existing, incoming)) {
+          targetList[existingIdx] = {
+            ...existing,
+            titulo: incoming.titulo,
+            palabrasClave: incoming.palabrasClave,
+            codigo: incoming.codigo,
+            notas: incoming.notas,
+            updatedAt: item.updatedAt || new Date().toISOString()
+          };
+          result.updated++;
+        } else {
+          result.unchanged++;
+        }
       }
     });
-    return added;
+    return result;
+  }
+
+  function mergeWebsiteItems(items) {
+    const result = { added: 0, updated: 0, unchanged: 0 };
+    items.forEach((site) => {
+      if (!site || !site.titulo) return;
+      const incoming = normalizeWebsiteItem(site);
+      const incomingTitleKey = incoming.titulo.toLowerCase();
+
+      let existingIdx = -1;
+      if (site.id) {
+        existingIdx = library.websites.findIndex((existing) => existing.id === site.id);
+      }
+      if (existingIdx === -1) {
+        existingIdx = library.websites.findIndex(
+          (existing) => (existing.titulo || '').trim().toLowerCase() === incomingTitleKey
+        );
+      }
+
+      if (existingIdx === -1) {
+        library.websites.push(incoming);
+        result.added++;
+      } else {
+        const existing = library.websites[existingIdx];
+        if (hasWebsiteItemChanged(existing, incoming)) {
+          library.websites[existingIdx] = {
+            ...existing,
+            titulo: incoming.titulo,
+            categoria: incoming.categoria,
+            paginaWeb: incoming.paginaWeb,
+            video: incoming.video,
+            github: incoming.github,
+            palabrasClave: incoming.palabrasClave,
+            comentarios: incoming.comentarios,
+            updatedAt: site.updatedAt || new Date().toISOString()
+          };
+          result.updated++;
+        } else {
+          result.unchanged++;
+        }
+      }
+    });
+    return result;
   }
 
   // ---------------- SECCIÓN SITIOS WEB ----------------
@@ -1353,11 +1608,13 @@
     return library.websites
       .filter((site) => {
         const matchesCat = category === 'TODAS' || (site.categoria || 'General') === category;
+        const commentsText = Array.isArray(site.comentarios) ? site.comentarios.join(' ').toLowerCase() : '';
         const matchesQuery =
           !query ||
           (site.palabrasClave || '').toLowerCase().includes(query) ||
           (site.titulo || '').toLowerCase().includes(query) ||
-          (site.categoria || '').toLowerCase().includes(query);
+          (site.categoria || '').toLowerCase().includes(query) ||
+          commentsText.includes(query);
         return matchesCat && matchesQuery;
       })
       .slice()
@@ -1505,6 +1762,25 @@
         card.appendChild(kwRow);
       }
 
+      // Comentarios independientes estilo lista
+      const comments = normalizeTextList(site.comentarios);
+      if (comments.length > 0) {
+        const commentsBox = document.createElement('div');
+        commentsBox.className = 'notes-box';
+        const commentsTitle = document.createElement('p');
+        commentsTitle.className = 'notes-box-title';
+        commentsTitle.textContent = 'Comentarios';
+        const ul = document.createElement('ul');
+        ul.className = 'notes-ul';
+        comments.forEach((line) => {
+          const li = document.createElement('li');
+          li.textContent = line;
+          ul.appendChild(li);
+        });
+        commentsBox.append(commentsTitle, ul);
+        card.appendChild(commentsBox);
+      }
+
       // Acciones rápidas en la tarjeta abierta
       const footer = document.createElement('div');
       footer.className = 'web-card-footer';
@@ -1564,6 +1840,7 @@
       els.webVideoInput.value = site.video || '';
       els.webGithubInput.value = site.github || '';
       els.webKeywordsInput.value = site.palabrasClave || '';
+      renderWebCommentsEditor(normalizeTextList(site.comentarios));
     } else {
       els.webModalTitle.textContent = 'Nuevo Sitio Web';
       els.webEditId.value = '';
@@ -1573,6 +1850,7 @@
       els.webVideoInput.value = '';
       els.webGithubInput.value = '';
       els.webKeywordsInput.value = '';
+      renderWebCommentsEditor([]);
     }
 
     els.webModal.classList.remove('hidden');
@@ -1593,6 +1871,11 @@
     const video = els.webVideoInput.value.trim();
     const github = els.webGithubInput.value.trim();
     const palabrasClave = els.webKeywordsInput.value.trim();
+    const comentarios = els.webCommentsListEditor
+      ? Array.from(els.webCommentsListEditor.querySelectorAll('.note-line-input'))
+          .map((inp) => inp.value.trim())
+          .filter((txt) => txt.length > 0)
+      : [];
 
     if (!titulo) {
       showToast('El campo Título es obligatorio.');
@@ -1613,6 +1896,7 @@
           video,
           github,
           palabrasClave,
+          comentarios,
           updatedAt: now
         };
       }
@@ -1628,6 +1912,7 @@
         video,
         github,
         palabrasClave,
+        comentarios,
         createdAt: now,
         updatedAt: now
       });
@@ -1660,14 +1945,15 @@
     }
 
     const rows = [
-      ['Título', 'Categoría', 'Página Web', 'Video', 'GitHub', 'Palabras Clave'],
+      ['Título', 'Categoría', 'Página Web', 'Video', 'GitHub', 'Palabras Clave', 'Comentarios'],
       ...list.map((s) => [
         s.titulo || '',
         s.categoria || '',
         s.paginaWeb || '',
         s.video || '',
         s.github || '',
-        s.palabrasClave || ''
+        s.palabrasClave || '',
+        normalizeTextList(s.comentarios).join(' • ')
       ])
     ];
 
@@ -1676,7 +1962,7 @@
       filename,
       sheetName: 'Sitios Web',
       rows,
-      colWidths: [28, 18, 38, 38, 38, 30]
+      colWidths: [28, 18, 38, 38, 38, 30, 44]
     });
     showToast(`Excel ${filename} exportado (${list.length} registro(s)).`);
   }

@@ -12,7 +12,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" href="./icon-192.png" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./styles.css?v=1.5.0" />
 </head>
 <body>
   <!-- Fondo futurista animado -->
@@ -33,7 +33,7 @@
         <div class="title-wrap">
           <h1 class="app-title">Mis Códigos-Ob</h1>
           <div class="meta-pills">
-            <span id="versionBadge" class="pill pill-version">v1.4.0</span>
+            <span id="versionBadge" class="pill pill-version">v1.5.0</span>
             <span id="connectionBadge" class="pill pill-status">En línea</span>
             <span id="backupBadge" class="pill pill-json">JSON interno OK</span>
           </div>
@@ -131,10 +131,35 @@
               <span>⬇</span>
               <span>Exportar</span>
             </button>
-            <button id="btnImportarJson" class="btn-3d btn-action" type="button">
-              <span>⬆</span>
-              <span>Importar</span>
-            </button>
+            <div class="import-dropdown" id="importJsonDropdown">
+              <button
+                id="btnImportarJson"
+                class="btn-3d btn-action"
+                type="button"
+                aria-haspopup="menu"
+                aria-expanded="false"
+              >
+                <span>⬆</span>
+                <span>Importar</span>
+                <span class="dropdown-caret" aria-hidden="true">▾</span>
+              </button>
+              <div
+                id="importJsonMenu"
+                class="dropdown-menu-3d dropdown-menu-import hidden"
+                role="menu"
+                aria-label="Opciones de importación JSON"
+              >
+                <button type="button" class="dropdown-item dropdown-item-stack" role="menuitem" data-import-mode="merge">
+                  <span class="dropdown-item-title">🔄 Actualizar modificadas y nuevas</span>
+                  <span class="dropdown-item-desc">Actualiza solo las tarjetas modificadas y agrega las nuevas</span>
+                </button>
+                <div class="dropdown-divider" role="separator"></div>
+                <button type="button" class="dropdown-item dropdown-item-stack dropdown-item-danger" role="menuitem" data-import-mode="replace">
+                  <span class="dropdown-item-title">♻️ Reemplazar todo</span>
+                  <span class="dropdown-item-desc">Sustituye los datos actuales por los del archivo</span>
+                </button>
+              </div>
+            </div>
             <input id="inputImportJson" type="file" accept=".json,application/json" class="hidden" />
             <button id="btnVerOcultar" class="btn-3d btn-toggle-list active" type="button">
               <span id="verOcultarIcon">👁</span>
@@ -279,7 +304,7 @@
     <!-- PIE DE PÁGINA -->
     <footer class="app-footer card-3d">
       <p class="footer-author">Diseño de Oscar Ignacio Botero Henao con ayuda de la IA</p>
-      <p class="footer-meta">Mis Códigos-Ob • PWA Offline • <span id="footerVersion">v1.4.0</span></p>
+      <p class="footer-meta">Mis Códigos-Ob • PWA Offline • <span id="footerVersion">v1.5.0</span></p>
     </footer>
   </div>
 
@@ -404,6 +429,16 @@
           <input id="webKeywordsInput" type="text" class="input-3d" placeholder="Ej: sensores, pines, tutorial, referencia" />
         </div>
 
+        <div class="form-group">
+          <div class="notes-header">
+            <label>Comentarios <small>(renglones independientes estilo lista)</small></label>
+            <button id="btnAddWebCommentLine" type="button" class="btn-3d btn-mini">+ Agregar renglón</button>
+          </div>
+          <div id="webCommentsListEditor" class="notes-list-editor">
+            <!-- Renglones independientes agregados dinámicamente -->
+          </div>
+        </div>
+
         <div class="modal-actions">
           <button id="btnCancelWeb" type="button" class="btn-3d btn-cancel">Cancelar</button>
           <button id="btnSaveWeb" type="submit" class="btn-3d btn-save">Guardar</button>
@@ -453,7 +488,7 @@
   <!-- TOAST DE NOTIFICACIONES -->
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
-  <script src="./xlsx-export.js?v=1.4.0"></script>
-  <script src="./app.js?v=1.4.0"></script>
+  <script src="./xlsx-export.js?v=1.5.0"></script>
+  <script src="./app.js?v=1.5.0"></script>
 </body>
 </html>
